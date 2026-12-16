@@ -28,6 +28,8 @@ class Artist(models.Model):
         firstname = Data.choose_random(data_type="FIRSTNAME")
         if not firstname:
             raise ValueError("Could not find a random first name")
+        if firstname.gender is None:
+            raise ValueError(f"First name '{firstname.text}' has no gender")
         self.gender = firstname.gender
         # last name
         lastname = Data.choose_random(data_type="LASTNAME")
@@ -36,9 +38,10 @@ class Artist(models.Model):
         # full name
         self.name = firstname.text + " " + lastname.text
         # discipline
-        self.discipline = Data.choose_random(data_type="DISCIPLINE", lang="en")
-        if not self.discipline:
+        discipline = Data.choose_random(data_type="DISCIPLINE", lang="en")
+        if not discipline:
             raise ValueError("Could not find a random discipline")
+        self.discipline = discipline
 
     def generate_bios(self, expo_titles: dict[str, ExhibitionTitle]) -> dict[str, ArtistBiography]:
         """Generate bios for all languages.

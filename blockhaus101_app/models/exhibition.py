@@ -123,7 +123,7 @@ class Exhibition(models.Model):
 
             if latest_exhibition and latest_exhibition.enddate:
                 self.startdate = latest_exhibition.enddate
-                self.enddate = self.startdate + timedelta(days=PERIOD)
+                self.enddate = latest_exhibition.enddate + timedelta(days=PERIOD)
                 logger.debug(
                     "At least one exhibition already present, exhibition saved according to previous"
                 )
