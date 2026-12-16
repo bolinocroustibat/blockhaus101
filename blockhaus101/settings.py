@@ -289,11 +289,13 @@ try:
 except importlib.metadata.PackageNotFoundError:
     APP_NAME = "blockhaus101"
     VERSION = "unknown"
+# Git tag, set by CI in the Docker image. The Sentry release created by CI has the same name.
+APP_VERSION: str = os.getenv("APP_VERSION", "")
 if ENVIRONMENT in ["staging", "production"]:
     sentry_sdk.init(
         dsn=os.getenv("SENTRY_DSN", ""),
         integrations=[DjangoIntegration()],
-        release=f"{APP_NAME}@{VERSION}",
+        release=APP_VERSION,
         environment=ENVIRONMENT,
         # Set traces_sample_rate to 1.0 to capture 100%
         # of transactions for performance monitoring.
