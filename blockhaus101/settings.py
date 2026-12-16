@@ -1,4 +1,3 @@
-import importlib.metadata
 import logging
 import os
 
@@ -281,21 +280,13 @@ LOGGING = {
 
 logger = logging.getLogger("blockhaus101")
 
-# App name and version from installed package metadata (set at build/install time from pyproject.toml).
-try:
-    _meta = importlib.metadata.metadata("blockhaus101")
-    APP_NAME: str = _meta["Name"]
-    VERSION: str = _meta["Version"]
-except importlib.metadata.PackageNotFoundError:
-    APP_NAME = "blockhaus101"
-    VERSION = "unknown"
-# Git tag, set by CI in the Docker image. The Sentry release created by CI has the same name.
-APP_VERSION: str = os.getenv("APP_VERSION", "")
+# Git tag, passed to the image by CI. The Sentry release created by CI has the same name.
+VERSION: str = os.getenv("APP_VERSION", "dev")
 if ENVIRONMENT in ["staging", "production"]:
     sentry_sdk.init(
         dsn=os.getenv("SENTRY_DSN", ""),
         integrations=[DjangoIntegration()],
-        release=APP_VERSION,
+        release=VERSION,
         environment=ENVIRONMENT,
         # Set traces_sample_rate to 1.0 to capture 100%
         # of transactions for performance monitoring.

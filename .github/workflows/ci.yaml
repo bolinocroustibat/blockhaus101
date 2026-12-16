@@ -31,9 +31,6 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7
-        with:
-          # setuptools-scm reads tags and history to resolve the version
-          fetch-depth: 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.2
@@ -82,7 +79,7 @@ jobs:
           context: .
           push: true
           build-args: |
-            SETUPTOOLS_SCM_PRETEND_VERSION=${{ github.ref_name }}
+            APP_VERSION=${{ github.ref_name }}
           tags: |
             ghcr.io/${{ github.repository }}:latest
             ghcr.io/${{ github.repository }}:${{ github.ref_name }}

@@ -136,4 +136,4 @@ Run with: `uv run python manage.py <command_name>`.
 - **ASGI**: Gunicorn + Uvicorn workers (not WSGI).
 - **Docker**: `app` (Django), `db` (PostgreSQL), `cron` (scheduled tasks — same image, separate container).
 - **Cron** (not Celery): Tweet generation scheduled via system cron in `cron/entrypoint.sh`.
-- **CI/CD**: GitHub Actions on tag push → version bump → Docker build/push to GHCR → deploy via SSH → Sentry release.
+- **CI/CD**: GitHub Actions on tag push → checks and tests → Docker build/push to GHCR → deploy via SSH → Sentry release.

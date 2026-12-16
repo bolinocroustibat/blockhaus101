@@ -1,10 +1,6 @@
-[build-system]
-requires = ["setuptools>=82", "setuptools-scm[toml]>=9"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "blockhaus101"
-dynamic = ["version"]
+version = "0.0.0" # not used: the version is the git tag
 description = "blockhaus 101 expose chaque semaine une nouvelle voix marginale de l’art contemporain. Uniquement sur rendez-vous."
 authors = [{ name = "Adrien Carpentier", email = "me@adriencarpentier.com" }]
 dependencies = [
@@ -36,7 +32,6 @@ dev = [
     "django-stubs>=5.2.0",
     "googletrans-py>=4.0.0",
     "ruff>=0.12.11",
-    "setuptools-scm[toml]>=9",
     "ty>=0.0.16",
 ]
 
@@ -60,10 +55,3 @@ extend-select = ["ASYNC", "I", "PTH"]
 [tool.ruff.lint.per-file-ignores]
 # Django migrations use class-level list defaults (`dependencies`, `operations`).
 "**/migrations/*.py" = ["RUF012"]
-
-# Necessary to avoid issues when installing when using `pip install .`
-[tool.setuptools]
-py-modules = []
-
-[tool.setuptools_scm]
-# Derive version from Git tags (e.g. v1.16.24 or 1.16.24)
