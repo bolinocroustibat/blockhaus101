@@ -1,8 +1,9 @@
 #!/bin/bash
 set -e
 
-# Export current env so cron jobs inherit it
-printenv | grep -v '^_' > /tmp/cronenv
+# Save the container env so cron jobs can load it: cron starts jobs with an almost empty env.
+# export -p quotes the values and marks them exported, so the commands a job runs see them too.
+export -p > /tmp/cronenv
 
 # Create crontab
 # Format: min hour dom month dow user command
