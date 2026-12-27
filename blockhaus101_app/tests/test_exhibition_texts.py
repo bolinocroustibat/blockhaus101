@@ -59,7 +59,7 @@ class TestCreateExhibitionTexts(ExhibitionTextFixture):
             "blockhaus101_app.helpers.exhibition_text.OpenAiAPI",
             return_value=_openai_mock(),
         ):
-            texts = create_exhibition_texts(self.exhibition, french=french, ip="1.2.3.4")
+            texts = create_exhibition_texts(self.exhibition, french=french)
 
         assert texts["fr"] is not None
         assert texts["en"] is not None
@@ -82,7 +82,7 @@ class TestCreateExhibitionTexts(ExhibitionTextFixture):
             "blockhaus101_app.helpers.exhibition_text.OpenAiAPI",
             return_value=_openai_mock(translated=None, translate_error="unavailable"),
         ):
-            texts = create_exhibition_texts(self.exhibition, french=french, ip="1.2.3.4")
+            texts = create_exhibition_texts(self.exhibition, french=french)
 
         assert texts["fr"] is not None
         self.assertIsNotNone(texts["fr"].pk)
@@ -101,12 +101,12 @@ class TestCreateExhibitionTexts(ExhibitionTextFixture):
                 return_value=_openai_mock(),
             ),
         ):
-            texts = create_exhibition_texts(self.exhibition, ip="9.9.9.9")
+            texts = create_exhibition_texts(self.exhibition)
 
         assert texts["fr"] is not None
         assert texts["en"] is not None
         self.assertEqual(texts["fr"].text, "Une salle blanche.")
-        self.assertEqual(texts["fr"].ip, "9.9.9.9")
+        self.assertIsNone(texts["fr"].ip)
         self.assertEqual(texts["en"].text, "A white room.")
 
     def test_reuses_an_existing_english_text(self) -> None:
@@ -277,11 +277,11 @@ class TestGenerateEnglishTextsCommand(ExhibitionTextFixture):
 
         calls = {"count": 0}
 
-        def fail_then_ok(exhibition, french=None, ip=None):
+        def fail_then_ok(exhibition, french=None):
             calls["count"] += 1
             if calls["count"] == 1:
                 raise ValueError("bad ip")
-            return create_exhibition_texts(exhibition, french=french, ip=ip)
+            return create_exhibition_texts(exhibition, french=french)
 
         out = StringIO()
         with (

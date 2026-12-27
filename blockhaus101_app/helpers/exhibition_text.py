@@ -14,7 +14,6 @@ def create_exhibition_texts(
     exhibition: Exhibition,
     *,
     french: ExhibitionText | None = None,
-    ip: str | None = None,
 ) -> dict[str, ExhibitionText | None]:
     """Save a French exhibition text and an English translation of it.
 
@@ -23,7 +22,7 @@ def create_exhibition_texts(
     A failed translation still leaves the French text saved.
     """
     if french is None:
-        french = _generate_french_text(exhibition, ip=ip)
+        french = _generate_french_text(exhibition)
     if french.pk is None:
         french.save()
 
@@ -33,12 +32,12 @@ def create_exhibition_texts(
     if existing_english:
         return {"fr": french, "en": existing_english}
 
-    return {"fr": french, "en": _save_english_translation(french, ip=ip)}
+    return {"fr": french, "en": _save_english_translation(french)}
 
 
-def _generate_french_text(exhibition: Exhibition, *, ip: str | None) -> ExhibitionText:
+def _generate_french_text(exhibition: Exhibition) -> ExhibitionText:
     french_language = Language.objects.get(code="fr")
-    french = ExhibitionText(language=french_language, exhibition=exhibition, ip=ip)
+    french = ExhibitionText(language=french_language, exhibition=exhibition)
     french.generate()
     openai_api = OpenAiAPI()
     reformulated_text, price, error_msg = asyncio.run(
@@ -52,7 +51,6 @@ def _generate_french_text(exhibition: Exhibition, *, ip: str | None) -> Exhibiti
         french = ExhibitionText(
             language=french_language,
             exhibition=exhibition,
-            ip=ip,
             text=reformulated_text,
             ai_model=openai_api.model["id"],
         )
@@ -61,7 +59,7 @@ def _generate_french_text(exhibition: Exhibition, *, ip: str | None) -> Exhibiti
     return french
 
 
-def _save_english_translation(french: ExhibitionText, *, ip: str | None) -> ExhibitionText | None:
+def _save_english_translation(french: ExhibitionText) -> ExhibitionText | None:
     english_language = Language.objects.get(code="en")
     openai_api = OpenAiAPI()
     translated, price, error_msg = asyncio.run(
@@ -83,7 +81,7 @@ def _save_english_translation(french: ExhibitionText, *, ip: str | None) -> Exhi
     english = ExhibitionText(
         language=english_language,
         exhibition=french.exhibition,
-        ip=usable_ip(ip if ip is not None else french.ip),
+        ip=usable_ip(french.ip),
         text=translated,
         ai_model=openai_api.model["id"],
     )

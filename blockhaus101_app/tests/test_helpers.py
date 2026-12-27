@@ -6,27 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from django.test import RequestFactory, SimpleTestCase
+from django.test import SimpleTestCase
 
-from blockhaus101_app.helpers import get_client_ip, save_b64_img
-
-
-class TestGetClientIp(SimpleTestCase):
-    def setUp(self) -> None:
-        self.factory = RequestFactory()
-
-    def test_uses_the_last_forwarded_address(self) -> None:
-        request = self.factory.get("/")
-        request.META["HTTP_X_FORWARDED_FOR"] = "203.0.113.1, 198.51.100.2"
-
-        self.assertEqual(get_client_ip(request), "198.51.100.2")
-
-    def test_falls_back_to_remote_addr(self) -> None:
-        request = self.factory.get("/")
-        request.META["REMOTE_ADDR"] = "192.0.2.10"
-        request.META.pop("HTTP_X_FORWARDED_FOR", None)
-
-        self.assertEqual(get_client_ip(request), "192.0.2.10")
+from blockhaus101_app.helpers import save_b64_img
 
 
 class TestSaveB64Img(SimpleTestCase):
