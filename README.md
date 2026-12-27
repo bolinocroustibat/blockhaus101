@@ -78,7 +78,7 @@ docker compose up -d
 
 Static files and exhibition images are mounted from `/home/www/blockhaus101/static` and `/home/www/blockhaus101/media`. Those paths are on the server. Inside Compose, the app and cron use `postgres://postgres:postgres@db:5432/blockhaus101_django`.
 
-A git tag push deploys this stack. GitHub Actions builds the image, pushes it to `ghcr.io/bolinocroustibat/blockhaus101`, then on the server runs `docker compose pull`, `docker compose down`, and `docker compose up -d` in `/home/www/blockhaus101`. The app container migrates, collects static files, and serves with Gunicorn and one Uvicorn worker on port 8000. Cron posts the scheduled tweets.
+A git tag push deploys this stack. GitHub Actions builds the image, pushes it to `ghcr.io/bolinocroustibat/blockhaus101`, then on the server runs `docker compose pull`, `docker compose down`, and `docker compose up -d` in `/home/www/blockhaus101`. The app container migrates, collects static files, and serves with Gunicorn and one Uvicorn worker on port 8000. Cron generates each week's exhibition on Sunday, for the week that opens on Monday.
 
 ## 📦 Archive: previous production setup
 

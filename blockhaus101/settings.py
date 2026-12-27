@@ -142,7 +142,6 @@ CAPTCHA_NOISE_FUNCTIONS: list = []
 # CAPTCHA_CHALLENGE_FUNCT = "captcha.helpers.random_char_challenge"
 CAPTCHA_CHALLENGE_FUNCT = custom_captcha_challenge
 
-PERIOD = 7  # in days
 LOCATIONS = [
     ("paris", "Paris"),
     ("copenhagen", "København"),

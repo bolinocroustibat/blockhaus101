@@ -1,12 +1,11 @@
 """Unit tests for model helpers that do not call external services."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from django.test import SimpleTestCase, TestCase
 
 from base_data_app.models import Data, DataType
-from blockhaus101.settings import PERIOD
 from blockhaus101_app.models import Artist, Exhibition, ExhibitionText, ExhibitionTitle
 from blockhaus101_app.tests.factories import make_artist, make_exhibition, make_language
 
@@ -57,49 +56,18 @@ class TestArtistDiscipline(TestCase):
         self.assertEqual(artist.get_discipline("en"), "painting")
 
 
-class TestExhibitionDates(TestCase):
-    def test_first_exhibition_starts_now_and_lasts_one_period(self) -> None:
-        artist = make_artist()
-        before = datetime.now()
-        exhibition = Exhibition(artist=artist)
-        exhibition.save()
-        after = datetime.now()
+class TestExhibitionWeeks(TestCase):
+    def test_week_runs_from_monday_midnight_to_sunday_night(self) -> None:
+        start, end = Exhibition.week_bounds(date(2026, 12, 30))
 
-        self.assertIsNotNone(exhibition.startdate)
-        self.assertIsNotNone(exhibition.enddate)
-        assert exhibition.startdate is not None
-        assert exhibition.enddate is not None
-        self.assertGreaterEqual(exhibition.startdate, before)
-        self.assertLessEqual(exhibition.startdate, after)
-        # save() reads the clock twice, so the span can be a fraction of a second off
-        span = exhibition.enddate - exhibition.startdate
-        self.assertAlmostEqual(
-            span.total_seconds(), timedelta(days=PERIOD).total_seconds(), delta=2
-        )
+        self.assertEqual(start, datetime(2026, 12, 28))
+        self.assertEqual(end, datetime(2027, 1, 3, 23, 59, 59, 999999))
 
-    def test_next_exhibition_starts_when_the_previous_one_ends(self) -> None:
-        artist = make_artist()
-        previous_end = datetime(2024, 1, 8, 12, 0, 0)
-        make_exhibition(
-            artist,
-            startdate=datetime(2024, 1, 1, 12, 0, 0),
-            enddate=previous_end,
-        )
+    def test_monday_and_sunday_belong_to_their_own_week(self) -> None:
+        week = (datetime(2026, 12, 28), datetime(2027, 1, 3, 23, 59, 59, 999999))
 
-        exhibition = Exhibition(artist=artist)
-        exhibition.save()
-
-        self.assertEqual(exhibition.startdate, previous_end)
-        self.assertEqual(exhibition.enddate, previous_end + timedelta(days=PERIOD))
-
-    def test_keeps_dates_that_were_already_set(self) -> None:
-        artist = make_artist()
-        start = datetime(2020, 5, 1, 9, 0, 0)
-        end = datetime(2020, 5, 8, 9, 0, 0)
-        exhibition = make_exhibition(artist, startdate=start, enddate=end)
-
-        self.assertEqual(exhibition.startdate, start)
-        self.assertEqual(exhibition.enddate, end)
+        self.assertEqual(Exhibition.week_bounds(date(2026, 12, 28)), week)
+        self.assertEqual(Exhibition.week_bounds(date(2027, 1, 3)), week)
 
 
 class TestExhibitionCurrent(TestCase):
@@ -134,6 +102,46 @@ class TestExhibitionCurrent(TestCase):
         )
 
         self.assertIsNone(Exhibition.get_current())
+
+    def test_displays_the_current_exhibition(self) -> None:
+        artist = make_artist()
+        now = datetime.now()
+        current = make_exhibition(
+            artist,
+            startdate=now - timedelta(days=1),
+            enddate=now + timedelta(days=1),
+        )
+        make_exhibition(
+            artist,
+            startdate=now - timedelta(days=20),
+            enddate=now - timedelta(days=10),
+        )
+
+        self.assertEqual(Exhibition.get_displayed(), current)
+
+    def test_displays_the_last_started_exhibition_when_none_is_current(self) -> None:
+        artist = make_artist()
+        now = datetime.now()
+        make_exhibition(
+            artist,
+            startdate=now - timedelta(days=20),
+            enddate=now - timedelta(days=10),
+        )
+        last = make_exhibition(
+            artist,
+            startdate=now - timedelta(days=9),
+            enddate=now - timedelta(days=2),
+        )
+        make_exhibition(
+            artist,
+            startdate=now + timedelta(days=1),
+            enddate=now + timedelta(days=8),
+        )
+
+        self.assertEqual(Exhibition.get_displayed(), last)
+
+    def test_displays_nothing_without_exhibitions(self) -> None:
+        self.assertIsNone(Exhibition.get_displayed())
 
 
 class TestExhibitionString(TestCase):

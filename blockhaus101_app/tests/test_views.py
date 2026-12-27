@@ -1,4 +1,4 @@
-"""Unit tests for public pages that do not generate content."""
+"""Unit tests for public pages, which only read content."""
 
 import tempfile
 from datetime import datetime, timedelta
@@ -491,3 +491,29 @@ class TestExhibitionImages(TestCase):
             self.assertIn('height="16"', body)
             self.assertIn('loading="lazy"', body)
             self.assertNotIn("expo-image-fallback", body)
+
+
+class TestHomepageWithoutCurrentShow(TestCase):
+    def test_is_not_found_without_any_exhibition(self) -> None:
+        make_language("fr", "French")
+
+        response = self.client.get("/fr/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Exhibition.objects.exists())
+
+    def test_keeps_showing_the_last_exhibition(self) -> None:
+        french = make_language("fr", "French")
+        artist = make_artist(name="Ada Lovelace", language=french)
+        end = datetime.now() - timedelta(days=2)
+        exhibition = make_exhibition(artist, startdate=end - timedelta(days=7), enddate=end)
+        ExhibitionTitle.objects.create(
+            language=french, exhibition=exhibition, text="oiseaux de verre"
+        )
+        ArtistBiography.objects.create(language=french, artist=artist, text="Née à Paris.")
+
+        response = self.client.get("/fr/")
+
+        self.assertContains(response, "Ada Lovelace")
+        self.assertContains(response, "Oiseaux de verre")
+        self.assertEqual(Exhibition.objects.count(), 1)

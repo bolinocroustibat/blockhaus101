@@ -1,12 +1,12 @@
 import asyncio
 import base64
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Literal, Self
 
 import niquests
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 
 from base_data_app.models.data import Data
@@ -14,7 +14,6 @@ from base_data_app.models.language import Language
 from blockhaus101.settings import (
     GETIMGAPI_PROMPTS,
     IMAGE_PROVIDER,
-    PERIOD,
     logger,
 )
 from blockhaus101_app.helpers import (
@@ -113,28 +112,6 @@ class Exhibition(models.Model):
         )
         return title_fr, title_structure_fr, used_data
 
-    def save(self, *args, **kwargs) -> None:
-        if not self.startdate or not self.enddate:
-            logger.debug("Trying to save new exhibition...")
-            try:
-                latest_exhibition = Exhibition.objects.latest("enddate")
-            except Exhibition.DoesNotExist:
-                latest_exhibition = None
-
-            if latest_exhibition and latest_exhibition.enddate:
-                self.startdate = latest_exhibition.enddate
-                self.enddate = latest_exhibition.enddate + timedelta(days=PERIOD)
-                logger.debug(
-                    "At least one exhibition already present, exhibition saved according to previous"
-                )
-            else:
-                self.startdate = datetime.now()
-                self.enddate = datetime.now() + timedelta(days=PERIOD)
-                logger.debug(
-                    "No exhibition found or invalid dates, saving this new one as the first one..."
-                )
-        super().save(*args, **kwargs)
-
     def generate_image(self, img_format: Literal["png", "jpeg"] = "jpeg") -> ContentFile | None:
         logger.debug(f"Starting image generation for exhibition {self.pk}")
         discipline: str = self.artist.get_discipline(lang="en")
@@ -232,3 +209,65 @@ class Exhibition(models.Model):
         if len(exhibitions) != 0:
             return exhibitions[0]
         return None
+
+    @classmethod
+    def get_displayed(cls) -> Self | None:
+        """The last exhibition that has started: the current one, or the previous one if none is."""
+        return cls.objects.filter(startdate__lte=datetime.now()).order_by("-startdate").first()
+
+    @staticmethod
+    def week_bounds(day: date) -> tuple[datetime, datetime]:
+        """Monday 00:00 to Sunday 23:59:59.999999 of the week that contains day."""
+        monday = datetime.combine(day - timedelta(days=day.weekday()), time.min)
+        return monday, monday + timedelta(weeks=1, microseconds=-1)
+
+    @classmethod
+    def week_to_fill(cls, today: date) -> tuple[datetime, datetime] | None:
+        """Bounds of this week if no exhibition overlaps it, else of next week if free, else None."""
+        for day in (today, today + timedelta(weeks=1)):
+            start, end = cls.week_bounds(day)
+            if not cls.objects.filter(startdate__lte=end, enddate__gte=start).exists():
+                return start, end
+        return None
+
+    @classmethod
+    def generate_next(cls, today: date) -> Self | None:
+        """Generate and save the exhibition of the week week_to_fill() gives, if there is one.
+
+        A failure rolls back everything it saved.
+        """
+        with transaction.atomic():
+            week = cls.week_to_fill(today)
+            if week is None:
+                return None
+            return cls.create_for_week(*week)
+
+    @classmethod
+    def create_for_week(cls, startdate: datetime, enddate: datetime) -> Self:
+        """Generate and save an artist, an exhibition, its titles, image, bios and texts."""
+        # Imported here: both modules import this one
+        from blockhaus101_app.helpers.exhibition_text import create_exhibition_texts
+        from blockhaus101_app.models.artist import Artist
+
+        artist = Artist()
+        artist.generate()
+        artist.save()
+
+        exhibition = cls(artist=artist, startdate=startdate, enddate=enddate)
+        exhibition.save()
+        titles = exhibition.generate_titles()
+        for title in titles.values():
+            title.save()
+        exhibition.generate_image()
+        exhibition.save()
+
+        bios = artist.generate_bios(expo_titles=titles)
+        for bio in bios.values():
+            bio.save()
+
+        create_exhibition_texts(exhibition)
+        logger.info(
+            f'New exhibition "{titles["fr"].text}" ({exhibition.pk}) by {artist.name}, '
+            f"from {startdate} to {enddate}"
+        )
+        return exhibition

@@ -94,7 +94,8 @@ from blockhaus101.settings import logger
 ### Model `generate()` / `save()` pattern
 
 - **`model.generate()`** populates fields but does **NOT** save. The caller must call `save()` explicitly.
-- **`Exhibition.save()`** auto-calculates `startdate`/`enddate` if not set (chains from last exhibition or falls back to `datetime.now()`).
+- **Exhibitions run from Monday 00:00 to Sunday 23:59:59.999999** (`Exhibition.week_bounds()`). `Exhibition.create_for_week()` sets the dates; `Exhibition.save()` does not compute them.
+- **The cron generates exhibitions, not visits.** The homepage only reads: it shows `Exhibition.get_displayed()`, the current exhibition or the last one that has started, and returns 404 when there is none.
 - **`ExhibitionText.save()`** auto-generates a unique slug. **Silently skips saving** if too many collisions (max 10).
 - No Django signals are used — all logic lives in model methods.
 
@@ -113,7 +114,7 @@ from blockhaus101.settings import logger
 
 Run with: `uv run python manage.py <command_name>`.
 
-- `generate_exhibition` – full AI exhibition pipeline (artist + titles + bios + image + texts). Flags: `--img`, `--save`.
+- `generate_exhibition` – generate the exhibition of this week, or of next week when this one is taken (artist, titles, image, bios, texts). Does nothing when both weeks have one, so running it twice never creates overlapping exhibitions. A failure rolls back what it saved. Without `--save`, print the week it would fill.
 - `generate_english_texts` – translate French exhibition texts into English (`--from YYYY-MM-DD`, default `2025-01-01`). Without `--save`, print the shows that would be translated.
 - `generate_tweet` – generate/post social content (`--lang`, `--type tweets1|tweets2`).
 - `reformulate_expo_text` – refine exhibition text via OpenAI (`--id`, `--save`).
@@ -135,5 +136,5 @@ Run with: `uv run python manage.py <command_name>`.
 
 - **ASGI**: Gunicorn + Uvicorn workers (not WSGI).
 - **Docker**: `app` (Django), `db` (PostgreSQL), `cron` (scheduled tasks — same image, separate container).
-- **Cron** (not Celery): Tweet generation scheduled via system cron in `cron/entrypoint.sh`.
+- **Cron** (not Celery): `cron/entrypoint.sh` runs `generate_exhibition --save` every Sunday at 10:00 UTC. The tweet jobs there are commented out (X API v1.1 closed).
 - **CI/CD**: GitHub Actions on tag push → checks and tests → Docker build/push to GHCR → deploy via SSH → Sentry release.
